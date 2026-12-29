@@ -12,6 +12,9 @@ node_modules
 dist
 dist-ssr
 coverage
+.cache/
+test-results/
+playwright-report/
 *.local
 
 /cypress/videos/

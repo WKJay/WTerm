@@ -12,7 +12,7 @@ const connected = ref(false)
 const serialPortInfo = ref('未选择设备')
 const serialCfg = ref({
     open: false,
-    baudRate: 115200,
+    baudRate: 9600,
     dataBits: 8,
     stopBits: 1,
     parity: 'none',
@@ -20,6 +20,27 @@ const serialCfg = ref({
 })
 
 const termMode = ref(true)
+
+// BACKSPACE_STORAGE_KEY 用于保存退格偏好，固定取值为本应用的本地存储键。
+const BACKSPACE_STORAGE_KEY = 'wterm.backspaceMode'
+// loadBackspaceMode 读取已保存的模式，返回值为 'bs' 或 'del'；缺失、无效或读取失败时返回 'bs'。
+const loadBackspaceMode = () => {
+    try {
+        return localStorage.getItem(BACKSPACE_STORAGE_KEY) === 'del' ? 'del' : 'bs'
+    } catch {
+        return 'bs'
+    }
+}
+// backspaceMode 控制终端退格编码，取值为 'bs'（0x08，默认）或 'del'（0x7F）。
+const backspaceMode = ref(loadBackspaceMode())
+// saveBackspaceMode 保存当前的 'bs' 或 'del' 偏好；存储不可用时仍保留本次页面中的选择。
+const saveBackspaceMode = () => {
+    try {
+        localStorage.setItem(BACKSPACE_STORAGE_KEY, backspaceMode.value)
+    } catch {
+        // 本地存储被禁用或已满时，退格设置仍在当前页面立即生效。
+    }
+}
 
 const traditionCfg = ref({
     timeStamps: false,
@@ -210,7 +231,8 @@ onMounted(() => {
     fitAddon.fit()
     term.onData(data => {
         if (termMode.value) {
-            sendMsg(data)
+            // 仅转换单个 DEL 输入；Ctrl+退格、其他控制序列及传统模式发送内容保持原样。
+            sendMsg(backspaceMode.value === 'bs' && data === '\x7f' ? '\x08' : data)
         } else {
             message.info("当前处于传统模式,请使用下方输入框发送数据")
         }
@@ -298,6 +320,14 @@ onMounted(() => {
                     <a-switch v-model:checked="termMode" checked-children="终端" un-checked-children="传统"
                         @change="handleTermModeChange" />
                 </a-tooltip>
+            </div>
+            <div v-if="termMode" class="toolBarItem">
+                <label for="backspaceMode">退格键：</label>
+                <a-select id="backspaceMode" v-model:value="backspaceMode" style="width: 160px"
+                    @change="saveBackspaceMode">
+                    <a-select-option value="bs">BS（Ctrl+H）</a-select-option>
+                    <a-select-option value="del">DEL（0x7F）</a-select-option>
+                </a-select>
             </div>
         </div>
         <div class="term">
